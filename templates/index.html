@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="center">
+  <div class="panel hero">
+    <h1>Асуулт хариулт</h1>
+    <p>Багш анги үүсгээд, сурагчид QR кодоор утаснаасаа нэгдэнэ.</p>
+    <button class="btn primary big" id="createBtn">Шинэ анги үүсгэх</button>
+    <form id="joinForm" class="row">
+      <input id="codeIn" maxlength="6" placeholder="Ангийн код" autocomplete="off">
+      <button class="btn green">Нэгдэх</button>
+    </form>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  createBtn.onclick = async () => {
+    createBtn.disabled = true;
+    try {
+      const d = await (await fetch('/api/rooms', { method: 'POST' })).json();
+      localStorage.setItem('teacher_' + d.code, d.key);
+      location.href = '/teacher/' + d.code;
+    } catch { createBtn.disabled = false; toast('Анги үүсгэж чадсангүй'); }
+  };
+  joinForm.onsubmit = e => {
+    e.preventDefault();
+    const c = codeIn.value.trim().toUpperCase();
+    if (c) location.href = '/join/' + encodeURIComponent(c);
+  };
+</script>
+{% endblock %}

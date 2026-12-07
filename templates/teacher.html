@@ -1,0 +1,538 @@
+{% extends "base.html" %}
+{% block title %}Багш · {{ code }}{% endblock %}
+{% block body %}
+<div class="teacher">
+  <ol class="panel steps" id="steps">
+    <li>Бэлтгэх</li><li>Эхлэх</li><li>Гар өргөх</li><li>Сонгох</li><li>Хариулах</li><li>Дүн</li><li>Дуусгах</li>
+  </ol>
+
+  <section class="panel prep" id="prep">
+    <h1>Тоглоом эхлүүлэхэд бэлтгэх</h1>
+    <p class="hint">Сурагчид QR уншуулж нэгдэнэ. Бүх нөхцөл ногоон болмогц эхлүүлнэ.</p>
+    <div class="checks">
+      <div class="check-card" id="ckQ"><b>Асуулт</b><small id="ckQt"></small><details class="qpeek" id="qPeek"><summary>Асуултуудыг харах</summary><ol id="peekList"></ol></details><button class="linkbtn" id="openQ">Асуулт засах →</button></div>
+      <div class="check-card" id="ckP"><b>Сурагч</b><small id="ckPt"></small></div>
+      <div class="check-card ok"><b>Хугацаа</b><small id="ckTt"></small></div>
+    </div>
+    <div class="timebox">
+      <h3>Хугацаа тохируулга</h3>
+      <div class="row wrap gap">
+      <div><div class="lbl">Гар өргөх</div><div class="row"><select id="timeSel"><option value="15">15 сек</option><option value="30">30 сек</option><option value="45">45 сек</option><option value="60">1 мин</option><option value="">Гараар…</option></select><input id="timeIn" class="secin" type="number" min="3" max="600" placeholder="сек" hidden></div></div>
+      <div><div class="lbl">Хариулах</div><div class="row"><select id="ansSel"><option value="15">15 сек</option><option value="30">30 сек</option><option value="45">45 сек</option><option value="60">1 мин</option><option value="">Гараар…</option></select><input id="ansIn" class="secin" type="number" min="3" max="600" placeholder="сек" hidden></div></div>
+      </div>
+    </div>
+    <h3>Нэгдсэн сурагчид (<span id="pCount">0</span>)</h3>
+    <div class="joined" id="joined"></div>
+    <button class="btn primary big" id="goBtn">Тоглоом эхлүүлэх</button>
+  </section>
+
+  <section class="panel qpanel" id="qpanel" hidden>
+    <div class="qhead">
+      <span class="pill" id="qnum">Асуулт —</span>
+      <div class="timer" id="timer" style="--p:100"><span id="timerNum">10</span></div>
+    </div>
+    <h2 id="qtext"></h2>
+    <div id="options" class="options"></div>
+    <div id="holder" class="holder"></div>
+    <div class="controls">
+      <button class="btn primary" id="nextBtn">Дараагийн асуулт</button>
+      <button class="btn green" id="startBtn">Эхлүүлэх</button>
+      <button class="btn purple" id="spinBtn">Хүрд эргүүлэх</button>
+      <button class="btn ghost" id="openQ2">Асуултууд</button>
+      <button class="btn ghost" id="endBtn">Дуусгах</button>
+    </div>
+    <p class="hint" id="hint"></p>
+  </section>
+
+  <section class="stage" id="stage" hidden>
+    <p class="empty" id="empty">Сурагчид QR кодыг уншуулж нэгдэхийг хүлээж байна…</p>
+  </section>
+
+  <aside class="side">
+    <div class="panel join">
+      <div class="code">Анги: <b>{{ code }}</b></div>
+      <div id="qr" class="qr"></div>
+      <div class="link" id="link"></div>
+      <button class="btn" id="copyBtn">Линк хуулах</button>
+      <div class="count" id="count">0 / 20 сурагч</div>
+    </div>
+    <div class="panel">
+      <h3>Онооны самбар</h3>
+      <ol id="board" class="board"></ol>
+    </div>
+  </aside>
+</div>
+
+<div class="overlay" id="qOv">
+  <div class="panel qm">
+    <header class="qm-head">
+      <h2>Асуулт удирдах</h2>
+      <div class="row wrap">
+        <button class="btn ghost sm" id="templateBtn">⬇ Excel загвар</button>
+        <label class="btn ghost sm">📂 Excel оруулах<input type="file" id="importFile" accept=".xlsx" hidden></label>
+        <button class="btn ghost sm" id="exportBtn">💾 Excel-д хадгалах</button>
+        <button class="btn primary sm" id="closeQ">✖ Хаах</button>
+      </div>
+    </header>
+    <div class="qm-body">
+      <nav class="qm-cats">
+        <div class="cap">Асуултын сан · фолдерууд</div>
+        <div id="cats" class="col"></div>
+        <button class="dashed" id="newCat">📁 Шинэ фолдер үүсгэх</button>
+      </nav>
+      <section class="qm-bank">
+        <div class="row between">
+          <div><h3 id="bankTitle">Бүх асуулт</h3><small id="bankSub"></small></div>
+          <button class="btn outline sm" id="bankAddAll">+ Бүгдийг ангид нэмэх</button>
+        </div>
+        <input id="search" placeholder="Асуулт хайх…">
+        <div id="bank" class="cards"></div>
+      </section>
+      <section class="qm-right">
+        <div class="tabs">
+          <button id="tabClass" class="on">Энэ ангийн асуултууд (<span id="qCount2">0</span>)</button>
+          <button id="tabNew">+ Шинэ асуулт</button>
+        </div>
+        <div id="paneClass">
+          <p class="hint">Тоглоомд энэ дарааллаар гарна. Сангаас «+ Ангид нэмэх» дарж нэмнэ.</p>
+          <ol id="qList" class="qlist"></ol>
+          <button class="linkred" id="clearClass">Бүгдийг ангиас хасах</button>
+        </div>
+        <form id="qForm" class="col" hidden>
+          <h3 id="formTitle">+ Шинэ асуулт</h3>
+          <div class="step">1. Фолдер сонго <small>— асуулт энэ фолдерт хадгалагдана</small></div>
+          <div id="catChips" class="chips"></div>
+          <label class="newcat">эсвэл 📁 шинэ фолдер:<input id="catIn" maxlength="40" placeholder="нэрийг нь бичнэ (жишээ: Түүх)"></label>
+          <div class="step">2. Асуулт</div>
+          <textarea id="qIn" rows="3" maxlength="300" placeholder="Асуултаа энд бичнэ үү…" required></textarea>
+          <div class="step">3. Хувилбарууд <small>— зөв хариултын үсгийг дарна</small></div>
+          <div id="choiceBox" class="col">
+            <div class="row opt-in"><button type="button" class="letter">A</button><input class="o" placeholder="A хувилбар" maxlength="120"></div>
+            <div class="row opt-in"><button type="button" class="letter">B</button><input class="o" placeholder="B хувилбар" maxlength="120"></div>
+            <div class="row opt-in"><button type="button" class="letter">C</button><input class="o" placeholder="C (заавал биш)" maxlength="120"></div>
+            <div class="row opt-in"><button type="button" class="letter">D</button><input class="o" placeholder="D (заавал биш)" maxlength="120"></div>
+          </div>
+          <label class="row check"><input type="checkbox" id="toClass" checked> Хадгалаад энэ ангид шууд нэмэх</label>
+          <div class="row">
+            <button class="btn primary big grow" id="saveQ">+ Асуулт нэмэх</button>
+            <button type="button" class="btn ghost" id="cancelEdit">Цэвэрлэх</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="wheelOv">
+  <div class="wheelbox">
+    <div class="pointer">▼</div>
+    <canvas id="wheel" width="460" height="460"></canvas>
+    <div class="wheelmsg" id="wheelMsg"></div>
+  </div>
+</div>
+
+<div class="overlay" id="finalOv">
+  <div class="panel final">
+    <h1>Ялагч</h1>
+    <div id="winners" class="winners"></div>
+    <ol id="finalList" class="board"></ol>
+    <button class="btn" id="closeFinal">Хаах</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script>
+const CODE = "{{ code }}";
+const KEY = localStorage.getItem('teacher_' + CODE);
+const JOIN_URL = location.origin + '/join/' + CODE;
+const $ = id => document.getElementById(id);
+const socket = io();
+const act = (ev, extra = {}) => socket.emit(ev, { code: CODE, key: KEY, ...extra });
+let S = null, deadline = 0, finalShown = false;
+
+// ── QR ба линк ──
+new QRCode($('qr'), { text: JOIN_URL, width: 180, height: 180 });
+$('link').textContent = JOIN_URL;
+$('copyBtn').onclick = async () => {
+  try { await navigator.clipboard.writeText(JOIN_URL); }
+  catch { const t = el('textarea'); t.value = JOIN_URL; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+  toast('Линк хуулагдлаа ✔');
+};
+if (!KEY) $('hint').textContent = 'Энэ хөтөч дээр багшийн түлхүүр алга — ангийг үүсгэсэн хөтчөөсөө нээнэ үү.';
+
+// ── Товчнууд ──
+$('nextBtn').onclick = () => act('next_question');
+$('startBtn').onclick = () => act('start_question');
+$('spinBtn').onclick = () => act('spin');
+$('endBtn').onclick = () => act('end_game');
+// ── Асуулт зохиох ──
+// ── Хугацааны сонголт (товчлуур) ──
+// Хугацаа: жагсаалтаас эсвэл «Гараар…» сонгоод секундээ бичнэ
+function timePicker(sel, inp, key, answer) {
+  const send = v => { if (!(v >= 3 && v <= 600)) return toast('Хугацаа 3–600 секундын хооронд'); localStorage.setItem(key, v); act('set_time_limit', { seconds: v, answer }); };
+  $(sel).onchange = () => { $(inp).hidden = $(sel).value !== ''; if ($(sel).value) send(+$(sel).value); else $(inp).focus(); };
+  $(inp).onchange = () => send(Math.round(+$(inp).value));
+}
+function showTime(sel, inp, v) {
+  if (document.activeElement === $(inp)) return;
+  const preset = [...$(sel).options].some(o => o.value === String(v));
+  $(sel).value = preset ? String(v) : ''; $(inp).hidden = preset; if (!preset) $(inp).value = v;
+}
+timePicker('timeSel', 'timeIn', 'quiz_time_limit', false);
+timePicker('ansSel', 'ansIn', 'quiz_answer_limit', true);
+
+$('goBtn').onclick = () => act('next_question');
+$('openQ').onclick = $('openQ2').onclick = () => $('qOv').classList.add('show');
+$('closeQ').onclick = () => $('qOv').classList.remove('show');
+let Q = [], editing = null, correct = 0, selCat = null, pickedCat = '';
+const curCat = () => $('catIn').value.trim() || pickedCat;
+// асуултыг оруулж болох хэлбэрт хөрвүүлнэ (зөвийн индекс)
+const toPlain = q => ({ category: q.category, text: q.text, options: q.options, answer: q.options.indexOf(q.answer) });
+const catOf = q => q.category || 'Ерөнхий';
+// ── Асуултын сан (энэ хөтөчид, бүлгээр) ──
+const BANK_KEY = 'quiz_bank';
+let bank = JSON.parse(localStorage.getItem(BANK_KEY) || '[]');
+const same = (a, b) => a.text === b.text && a.category === b.category;
+const classIndex = q => Q.findIndex(c => same(toPlain(c), q));
+const addToClass = items => items.length ? act('import_questions', { items }) : toast('Нэмэх асуулт алга');
+const saveBank = () => { localStorage.setItem(BANK_KEY, JSON.stringify(bank)); renderBank(); };
+function addToBank(items) {
+  for (const q of items) { const i = bank.findIndex(b => same(b, q)); if (i >= 0) bank[i] = q; else bank.push(q); }
+  saveBank();
+}
+addToBank(JSON.parse(localStorage.getItem('quiz_saved_questions') || '[]').filter(q => q.options)); // хуучин хадгалалт
+localStorage.removeItem('quiz_saved_questions');
+function renderBank() {
+  const cats = [...new Set(bank.map(catOf))].sort();
+  if (selCat && !cats.includes(selCat)) selCat = null;
+  // бүлгүүд
+  const nav = $('cats'); nav.replaceChildren();
+  [[null, 'Бүх асуулт', bank.length], ...cats.map(c => [c, '📁 ' + c, bank.filter(q => catOf(q) === c).length])].forEach(([c, label, n]) => {
+    const b = el('button', 'cat' + (c === selCat ? ' on' : ''), label); b.append(el('span', 'n', n));
+    b.onclick = () => { selCat = c; renderBank(); };
+    nav.append(b);
+  });
+  // маягтын бүлгийн чипүүд
+  $('catChips').replaceChildren(...cats.map(c => {
+    const on = !$('catIn').value.trim() && pickedCat === c;
+    const b = el('button', 'chipbtn' + (on ? ' on' : ''), (on ? '✓ ' : '') + '📁 ' + c);
+    b.type = 'button'; b.onclick = () => { pickedCat = c; $('catIn').value = ''; renderBank(); };
+    return b;
+  }));
+  // картууд
+  const term = $('search').value.trim().toLowerCase();
+  const list = bank.filter(q => (!selCat || catOf(q) === selCat) && (!term || q.text.toLowerCase().includes(term)));
+  $('bankTitle').textContent = selCat ? '📁 ' + selCat : 'Бүх асуулт';
+  $('bankSub').textContent = `${list.length} асуулт · ${list.filter(q => classIndex(q) >= 0).length} нь энэ ангид`;
+  const box = $('bank'); box.replaceChildren();
+  if (!list.length) box.append(el('p', 'hint', bank.length ? 'Олдсонгүй.' : 'Сан хоосон — «+ Шинэ асуулт» эсвэл Excel-ээр нэмнэ үү.'));
+  for (const q of list) {
+    const inC = classIndex(q) >= 0, card = el('div', 'card' + (inC ? ' in' : '')); card._q = q;
+    const top = el('div', 'row between'), meta = el('div', 'row');
+    meta.append(el('span', 'chip', '📁 ' + catOf(q)), el('small', '', `${q.options.length} хувилбар`));
+    const add = el('button', 'btn sm ' + (inC ? 'done' : 'green'), inC ? '✓ Ангид байна' : '+ Ангид нэмэх');
+    add.disabled = inC; add.onclick = () => addToClass([q]);
+    top.append(meta, add);
+    const bot = el('div', 'row between'), tools = el('div', 'row');
+    const ed = el('button', 'ico', '✎'); ed.title = 'Засах'; ed.onclick = () => editQuestion(q);
+    const del = el('button', 'ico red', '✕'); del.title = 'Сангаас устгах';
+    del.onclick = () => { bank = bank.filter(b => b !== q); saveBank(); };
+    tools.append(ed, del);
+    bot.append(el('b', 'ok', '✔ Зөв хариулт: ' + (q.options[q.answer] ?? '')), tools);
+    card.append(top, el('div', 'qt', q.text), bot);
+    box.append(card);
+  }
+}
+$('search').oninput = renderBank;
+$('catIn').oninput = renderBank;
+$('bankAddAll').onclick = () => addToClass([...$('bank').querySelectorAll('.card:not(.in)')].map(c => c._q));
+$('clearClass').onclick = () => { for (let i = Q.length - 1; i >= 0; i--) if (!Q[i].asked) act('remove_question', { index: i }); };
+// ── Табууд ──
+function tab(isNew) {
+  $('tabNew').classList.toggle('on', isNew); $('tabClass').classList.toggle('on', !isNew);
+  $('qForm').hidden = !isNew; $('paneClass').hidden = isNew;
+}
+$('tabClass').onclick = () => tab(false);
+$('tabNew').onclick = () => tab(true);
+$('newCat').onclick = () => { tab(true); pickedCat = ''; $('catIn').value = ''; renderBank(); $('catIn').focus(); $('catIn').classList.add('flash'); setTimeout(() => $('catIn').classList.remove('flash'), 1500); };
+// ── Excel: загвар, хадгалах, оруулах (нэг ижил хэлбэр) ──
+const HEADER = ['Ангилал', 'Асуулт', 'A', 'B', 'C', 'D', 'Зөв'];
+function saveXlsx(rows, filename) {
+  const ws = XLSX.utils.aoa_to_sheet([HEADER, ...rows]);
+  ws['!cols'] = [{ wch: 16 }, { wch: 50 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 6 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Асуултууд');
+  XLSX.writeFile(wb, filename);
+}
+const toRow = q => [q.category, q.text, ...[0, 1, 2, 3].map(i => q.options[i] || ''), 'ABCD'[q.answer]];
+function fromRow(r) {
+  const [category, text, ...rest] = r.map(c => String(c ?? '').trim());
+  const opts = rest.slice(0, 4), k = 'ABCD'.indexOf((rest[4] || '').toUpperCase());
+  // хоосон нүд алгасвал индекс шилжинэ; үсэг буруу/хоосон нүд рүү заавал -1 (сервер алдаа өгнө)
+  return { category, text, options: opts.filter(Boolean), answer: k >= 0 && opts[k] ? opts.slice(0, k).filter(Boolean).length : -1 };
+}
+$('templateBtn').onclick = () => saveXlsx([
+  ['Газарзүй', 'Монгол Улсын нийслэл аль нь вэ?', 'Дархан', 'Улаанбаатар', 'Эрдэнэт', 'Чойбалсан', 'B'],
+  ['Газарзүй', 'Хамгийн том далай аль нь вэ?', 'Атлантын', 'Энэтхэгийн', 'Номхон', '', 'C'],
+  ['Математик', '2 + 2 хэд вэ?', '3', '4', '5', '6', 'B'],
+  ['Байгаль', 'Үнэн эсвэл худал: Ус 100°C-д буцалдаг.', 'Үнэн', 'Худал', '', '', 'A'],
+], 'asuult-zagvar.xlsx');
+$('exportBtn').onclick = () => Q.length ? saveXlsx(Q.map(toPlain).map(toRow), `asuultuud-${CODE}.xlsx`) : toast('Хадгалах асуулт алга');
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (!f.name.toLowerCase().endsWith('.xlsx')) return toast('Зөвхөн Excel (.xlsx) файл оруулна уу');
+  let items;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer());
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+    items = rows.filter(r => String(r[1] ?? '').trim() && String(r[1]).trim() !== 'Асуулт').map(fromRow);
+  } catch { return toast('Excel файлыг уншиж чадсангүй'); }
+  if (!items.length) return toast('Файлд асуулт олдсонгүй');
+  socket._toBank = true; act('import_questions', { items });
+};
+// ── Маягт: нэмэх / засах ──
+const optInputs = () => [...document.querySelectorAll('#choiceBox .o')];
+const letters = [...document.querySelectorAll('#choiceBox .letter')];
+function setCorrect(i) {
+  correct = i;
+  letters.forEach((b, k) => { b.classList.toggle('on', k === i); b.nextElementSibling.classList.toggle('on', k === i); });
+}
+letters.forEach((b, i) => b.onclick = () => setCorrect(i));
+setCorrect(0);
+function resetForm() {
+  const c = curCat();
+  editing = null; $('qForm').reset(); pickedCat = c || selCat || ''; setCorrect(0);
+  $('formTitle').textContent = '+ Шинэ асуулт'; $('saveQ').textContent = '+ Асуулт нэмэх'; $('cancelEdit').textContent = 'Цэвэрлэх';
+  renderBank();
+}
+function editQuestion(q) {
+  editing = q; tab(true);
+  pickedCat = q.category; $('catIn').value = ''; $('qIn').value = q.text;
+  optInputs().forEach((inp, k) => inp.value = q.options[k] || '');
+  setCorrect(q.answer);
+  $('toClass').checked = classIndex(q) >= 0;
+  $('formTitle').textContent = '✎ Асуулт засах'; $('saveQ').textContent = 'Өөрчлөлтийг хадгалах'; $('cancelEdit').textContent = 'Болих';
+  renderBank(); $('qIn').focus();
+}
+$('cancelEdit').onclick = resetForm;
+$('qForm').onsubmit = e => {
+  e.preventDefault();
+  // хоосон хувилбаруудыг хасаж, зөв хариултын индексийг тохируулна
+  let ans = correct; const options = [];
+  optInputs().forEach((inp, i) => { const v = inp.value.trim(); if (v) options.push(v); else if (i < ans) ans--; else if (i === ans) ans = -1; });
+  if (ans < 0) return toast('Зөв хариултын хувилбарыг бөглөнө үү');
+  if (options.length < 2) return toast('Дор хаяж 2 хувилбар бичнэ үү');
+  const q = { category: curCat() || 'Ерөнхий', text: $('qIn').value.trim(), options, answer: ans };
+  const ci = editing ? classIndex(editing) : -1;
+  if (editing) bank = bank.filter(b => b !== editing);
+  addToBank([q]);
+  if (ci >= 0 && !Q[ci].asked) { socket._saved = true; act('update_question', { index: ci, ...q }); }
+  else if ($('toClass').checked && classIndex(q) < 0) { socket._saved = true; act('add_question', q); }
+  else { toast('Санд хадгалагдлаа ✔'); resetForm(); }
+};
+socket.on('import_result', r => toast(`${r.added} асуулт нэмэгдлээ` + (r.failed ? `, ${r.failed} мөр алдаатай (${r.first_error})` : '')));
+socket.on('questions', list => {
+  Q = list; $('qCount2').textContent = list.length; if (S) render();
+  if (socket._toBank) { addToBank(list.filter(q => !q.asked).map(toPlain)); socket._toBank = false; }
+  const ol = $('qList'); ol.replaceChildren();
+  if (!list.length) ol.append(el('p', 'hint', 'Ангид асуулт алга.'));
+  list.forEach((q, i) => {
+    const li = el('li', q.asked ? 'asked' : ''), body = el('div', 'grow');
+    body.append(el('b', '', q.text), el('small', '', `📁 ${q.category} · ✔ Зөв хариулт: ${q.answer}`));
+    li.append(el('span', 'num', i + 1), body);
+    if (!q.asked) {
+      const up = el('button', 'ico', '↑'), dn = el('button', 'ico', '↓'), x = el('button', 'ico red wide', 'Хасах');
+      up.disabled = i === 0 || list[i - 1].asked; dn.disabled = i === list.length - 1;
+      up.onclick = () => act('move_question', { index: i, to: i - 1 });
+      dn.onclick = () => act('move_question', { index: i, to: i + 1 });
+      x.onclick = () => act('remove_question', { index: i });
+      li.append(up, dn, x);
+    }
+    ol.append(li);
+  });
+  $('clearClass').hidden = !list.some(q => !q.asked);
+  if (socket._saved) { resetForm(); socket._saved = false; }
+  renderBank();
+});
+$('closeFinal').onclick = () => $('finalOv').classList.remove('show');
+
+// ── Socket ──
+socket.on('connect', () => {
+  act('teacher_join');
+  const saved = +localStorage.getItem('quiz_time_limit');  // өмнө сонгосон хугацааг санана
+  if (saved) act('set_time_limit', { seconds: saved });
+  const savedA = +localStorage.getItem('quiz_answer_limit');
+  if (savedA) act('set_time_limit', { seconds: savedA, answer: true });
+});
+socket.on('error_msg', m => { toast(m); socket._saved = false; });
+socket.on('state', s => { S = s; render(); });
+socket.on('spin', d => spinWheel(d.eligible, d.winner));
+socket.on('result', r => {
+  toast(`${r.emoji} ${r.animal}: ${r.correct ? 'Зөв!' : 'Буруу'} ${r.delta > 0 ? '+' : ''}${r.delta}★`);
+  if (r.correct) boom();
+});
+
+const byName = name => S.players.find(p => p.animal.name === name);
+
+function render() {
+  const g = S.game, q = g.question;
+  showTime('timeSel', 'timeIn', g.time_limit); showTime('ansSel', 'ansIn', g.answer_limit);
+  // Бэлтгэл (тоглоом эхлэхээс өмнө)
+  const prep = g.index < 0 && !S.over, nq = Q.length, np = S.players.length;
+  $('prep').hidden = !prep; $('qpanel').hidden = $('stage').hidden = prep;
+  $('ckQ').classList.toggle('ok', nq > 0); $('ckQt').textContent = nq ? `${nq} асуулт ангид бэлэн` : 'Асуулт нэмнэ үү';
+  $('qPeek').hidden = !nq;
+  $('peekList').replaceChildren(...Q.map(q => { const li = el('li', '', q.text); li.append(el('small', '', ` — ✔ ${q.answer}`)); return li; }));
+  $('ckP').classList.toggle('ok', np > 0); $('ckPt').textContent = np ? `${np} сурагч нэгдсэн` : 'Сурагч хүлээж байна';
+  $('ckTt').textContent = `Гар өргөх ${g.time_limit}с · Хариулах ${g.answer_limit}с`;
+  $('pCount').textContent = np;
+  $('joined').replaceChildren(...(np ? S.players.map(p => el('span', 'jp' + (p.connected ? '' : ' off'), `${p.animal.emoji} ${p.animal.name}`)) : [el('p', 'hint', 'QR кодыг уншуулж нэгдэхийг хүлээж байна…')]));
+  $('goBtn').disabled = !nq || !np;
+  $('goBtn').textContent = `Тоглоом эхлүүлэх (${nq} асуулт)`;
+  $('count').textContent = `${S.players.length} / ${S.max} сурагч`;
+  $('empty').hidden = S.players.length > 0;
+  syncBubbles();
+
+  // Онооны самбар (нэр тоглоом дуустал нууц)
+  const board = $('board'); board.replaceChildren();
+  [...S.players].sort((a, b) => b.stars - a.stars).forEach(p => {
+    const li = el('li', p.connected ? '' : 'off');
+    li.append(el('span', '', `${p.animal.emoji} ${p.animal.name}${p.name ? ' · ' + p.name : ''}`), el('b', '', `★ ${p.stars}`));
+    board.append(li);
+  });
+
+  // Асуулт
+  $('qnum').textContent = q ? `Асуулт ${g.index + 1} / ${g.total}` : 'Асуулт —';
+  $('qtext').textContent = q ? q.text : (g.total ? '«Асуулт тавих» товчийг дарж эхэлнэ үү.' : '«Асуулт үүсгэх» хэсэгт асуултаа үүсгэнэ үү.');
+  const opts = $('options'); opts.replaceChildren();
+  (q && q.options || []).forEach((o, i) => opts.append(el('div', 'btn opt' + pickClass(g, i), `${'ABCD'[i]}. ${o}`)));
+
+  // Хариулагч
+  const h = g.holder && byName(g.holder);
+  $('holder').textContent = h
+    ? `${h.animal.emoji} ${h.animal.name} хариулж байна — ${g.via_wheel ? 'хүрдээр сонгогдсон (зөв бол +2★)' : `гар өргөсөн ${g.holder_time} сек (зөв бол +1★)`}`
+    : g.answer ? `Зөв хариулт: ${g.answer}` : '';
+
+  $('nextBtn').textContent = g.index < 0 ? 'Асуулт тавих' : 'Дараагийн асуулт';
+  $('nextBtn').disabled = g.state === 'answering' || S.over || g.index + 1 >= g.total;
+  $('startBtn').disabled = g.state !== 'shown';
+  $('spinBtn').disabled = g.state !== 'open';
+  $('endBtn').disabled = S.over;
+  deadline = Date.now() + (g.state === 'open' ? g.deadline_in : g.answer_in) * 1000;
+  tickTimer();
+
+  if (S.over && !finalShown) showFinal();
+}
+
+// ── Хугацааны тоолуур ──
+function tickTimer() {
+  if (!S) return;
+  const g = S.game, open = g.state === 'open', run = open || g.state === 'answering';
+  const rem = run ? Math.max(0, (deadline - Date.now()) / 1000) : 0;
+  $('timer').style.setProperty('--p', run ? Math.min(100, rem / (open ? g.time_limit : g.answer_limit) * 100) : 0);
+  $('timerNum').textContent = run ? Math.ceil(rem) : '–';
+  // Алхам: Бэлтгэх · Эхлэх · Гар өргөх · Сонгох (хүрд) · Хариулах · Дүн · Дуусгах
+  const step = S.over ? 6 : g.index < 0 ? 0 : { shown: 1, open: rem > 0 ? 2 : 3, answering: 4, done: 5 }[g.state] ?? 0;
+  [...$('steps').children].forEach((li, i) => { li.className = i === step ? 'on' : i < step ? 'past' : ''; });
+  if (KEY) $('hint').textContent = g.state === 'shown' ? 'Асуултаа уншаад «Эхлүүлэх» дарна уу.' : !run ? '' : !open ? 'Сурагч утсан дээрээ хариултаа сонгож байна…' : rem > 0
+    ? 'Сурагчид «Гар өргөх» товчийг дарна уу!'
+    : 'Хугацаа дууслаа! «Хүрд эргүүлэх» товчоор санамсаргүй сонгоно уу.';
+}
+setInterval(tickTimer, 200);
+
+// ── Бөмбөлөг доторх амьтад (move() параметрээр хөдөлнө) ──
+const bubbles = new Map(), SIZE = 100;
+function syncBubbles() {
+  const stage = $('stage'), g = S.game;
+  for (const p of S.players) {
+    let b = bubbles.get(p.animal.name);
+    if (!b) {
+      const node = el('div', 'bubble m-' + p.animal.move.style);
+      const face = el('div', 'face'); face.append(el('div', 'emoji', p.animal.emoji));
+      const label = el('div', 'label'), stars = el('div', 'stars');
+      node.append(face, label, stars);
+      stage.append(node);
+      const a = Math.random() * Math.PI * 2, sp = p.animal.move.speed;
+      b = { node, face, label, stars, wave: p.animal.move.wave, phase: Math.random() * 6,
+            x: Math.random() * Math.max(1, stage.clientWidth - SIZE),
+            y: Math.random() * Math.max(1, stage.clientHeight - SIZE),
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp };
+      bubbles.set(p.animal.name, b);
+    }
+    b.offline = !p.connected;
+    b.node.classList.toggle('offline', b.offline);
+    b.node.classList.toggle('excluded', g.excluded.includes(p.animal.name));
+    b.node.classList.toggle('holder', g.holder === p.animal.name);
+    b.label.textContent = p.name ? `${p.animal.name} · ${p.name}` : p.animal.name;
+    b.stars.textContent = `★ ${p.stars}`;
+  }
+}
+function animate(t) {
+  const stage = $('stage'), W = stage.clientWidth - SIZE, H = stage.clientHeight - SIZE - 30;
+  for (const b of bubbles.values()) {
+    if (!b.offline) {   // тасарсан амьтан зогсоно
+      b.x += b.vx; b.y += b.vy;
+      if (b.x < 0 || b.x > W) { b.vx *= -1; b.x = Math.min(Math.max(b.x, 0), W); }
+      if (b.y < 0 || b.y > H) { b.vy *= -1; b.y = Math.min(Math.max(b.y, 0), H); }
+    }
+    const wob = b.offline ? 0 : Math.sin(t / 400 + b.phase) * b.wave;
+    b.node.style.transform = `translate(${b.x}px, ${b.y + wob}px)`;
+    b.face.style.transform = b.vx > 0 ? 'scaleX(-1)' : '';
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+// ── Хүрд ──
+const COLORS = ['#f5a623', '#f0654a', '#7d3c8c', '#4fa772', '#ff8f5a', '#c9567a', '#e8c547', '#3f8f8a'];
+let rot = 0;
+function drawWheel(items) {
+  const c = $('wheel'), ctx = c.getContext('2d'), R = c.width / 2, n = items.length, seg = 2 * Math.PI / n;
+  ctx.clearRect(0, 0, c.width, c.height);
+  items.forEach((a, i) => {
+    ctx.beginPath(); ctx.moveTo(R, R);
+    ctx.arc(R, R, R - 4, rot + i * seg, rot + (i + 1) * seg);
+    ctx.fillStyle = n === 1 ? COLORS[0] : COLORS[i % COLORS.length]; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+    const mid = rot + (i + 0.5) * seg;
+    ctx.font = `${Math.min(56, 300 / n + 14)}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(a.emoji, R + Math.cos(mid) * R * 0.7, R + Math.sin(mid) * R * 0.7);
+  });
+  ctx.beginPath(); ctx.arc(R, R, 26, 0, 2 * Math.PI); ctx.fillStyle = '#fff'; ctx.fill();
+}
+function spinWheel(items, winner) {
+  const n = items.length, seg = 2 * Math.PI / n, wi = items.findIndex(a => a.name === winner);
+  const from = rot % (2 * Math.PI);
+  let to = -Math.PI / 2 - (wi + 0.5) * seg;          // ялагчийн голыг дээд заагч руу
+  while (to < from + 2 * Math.PI * 6) to += 2 * Math.PI; // 6+ бүтэн эргэлт
+  $('wheelMsg').textContent = 'Эргэж байна…';
+  $('wheelOv').classList.add('show');
+  const dur = 5000, start = performance.now();
+  (function frame(now) {
+    const p = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - p, 4); // хурдан → удааширна
+    rot = from + (to - from) * e; drawWheel(items);
+    if (p < 1) return requestAnimationFrame(frame);
+    const w = items[wi];
+    $('wheelMsg').textContent = `${w.emoji} ${w.name} сонгогдлоо!`;
+    setTimeout(() => $('wheelOv').classList.remove('show'), 2000);
+  })(start);
+}
+
+// ── Төгсгөл: бүх нэр ил болно ──
+function showFinal() {
+  finalShown = true;
+  const win = $('winners'); win.replaceChildren();
+  S.winners.forEach(n => { const p = byName(n); win.append(el('div', 'winner', `${p.animal.emoji} ${p.name} (${p.animal.name}) — ★ ${p.stars}`)); });
+  if (!S.winners.length) win.append(el('div', '', 'Энэ удаад ялагч алга.'));
+  const list = $('finalList'); list.replaceChildren();
+  [...S.players].sort((a, b) => b.stars - a.stars).forEach(p => {
+    const li = el('li'); li.append(el('span', '', `${p.animal.emoji} ${p.animal.name} · ${p.name}`), el('b', '', `★ ${p.stars}`)); list.append(li);
+  });
+  $('finalOv').classList.add('show');
+  boom(); setTimeout(boom, 700);
+}
+</script>
+{% endblock %}

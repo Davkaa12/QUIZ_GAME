@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Анги {{ code }}{% endblock %}
+{% block body %}
+<main class="center">
+  <div class="panel student" id="joinView" hidden>
+    <h1>Ангид нэгдэх</h1>
+    <p>Анги: <b>{{ code }}</b></p>
+    <form id="joinForm" class="col">
+      <input id="nameIn" maxlength="20" placeholder="Нэрээ бичнэ үү" autocomplete="off" required>
+      <button class="btn primary big">Нэгдэх</button>
+    </form>
+    <p class="err" id="err"></p>
+  </div>
+
+  <div class="panel student" id="meView" hidden>
+    <div class="me-emoji" id="myFace"><span id="myEmoji"></span></div>
+    <h2 id="myAnimal"></h2>
+    <div class="myname" id="myName"></div>
+    <div class="mystars" id="myStars">★ 0</div>
+    <div class="timer" id="sTimer" style="--p:100" hidden><span id="sTimerNum"></span></div>
+    <div class="squestion" id="sq" hidden>
+      <h3 id="sqText"></h3>
+      <div class="options" id="sqOpts"></div>
+      <p class="sanswer" id="sqAns"></p>
+    </div>
+    <button class="hand" id="handBtn" disabled>✋<span>Гар өргөх</span></button>
+    <p class="status" id="status"></p>
+  </div>
+</main>
+<div class="offbar" id="offBar" hidden>Холболт тасарлаа… дахин холбогдож байна</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CODE = "{{ code }}", TK = 'quiz_' + CODE;
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem(TK), me = null, S = null, deadline = 0;
+const socket = io();
+
+socket.on('connect', () => {
+  $('offBar').hidden = true;
+  if (token) socket.emit('student_join', { code: CODE, token }); // дахин холбогдох
+  else $('joinView').hidden = false;
+});
+socket.on('disconnect', () => { $('offBar').hidden = false; });
+
+$('joinForm').onsubmit = e => {
+  e.preventDefault();
+  socket.emit('student_join', { code: CODE, name: $('nameIn').value });
+};
+
+socket.on('join_error', d => {
+  if (d.reset) { token = null; localStorage.removeItem(TK); }
+  $('meView').hidden = true; $('joinView').hidden = false;
+  $('err').textContent = d.msg;
+});
+socket.on('joined', d => {
+  token = d.token; localStorage.setItem(TK, token); me = d.animal;
+  $('joinView').hidden = true; $('meView').hidden = false;
+  $('myEmoji').textContent = me.emoji;
+  $('myFace').className = 'me-emoji m-' + me.move.style;
+  $('myAnimal').textContent = me.name;
+  $('myName').textContent = d.name;
+});
+socket.on('state', s => { S = s; render(); });
+socket.on('result', r => {
+  if (!me || r.animal !== me.name) return;
+  toast(r.correct ? `Зөв! +${r.delta}★` : 'Буруу байна. −1★');
+  if (r.correct) boom();
+});
+
+const send = given => socket.emit('answer', { code: CODE, token, given });
+
+$('handBtn').onclick = () => {
+  socket.emit('raise_hand', { code: CODE, token });
+  navigator.vibrate?.(60);
+};
+
+function render() {
+  if (!me || !S) return;
+  const mine = S.players.find(p => p.animal.name === me.name);
+  $('myStars').textContent = `★ ${mine ? mine.stars : 0}`;
+  const g = S.game, q = g.question;
+  $('sq').hidden = !q || S.over;
+  if (q) {
+    $('sqText').textContent = `${g.index + 1}/${g.total}. ${q.text}`;
+    const myTurn = g.state === 'answering' && g.holder === me.name;
+    $('sqOpts').replaceChildren(...(q.options || []).map((o, i) => {
+      const b = el('button', 'btn opt' + pickClass(g, i), `${'ABCD'[i]}. ${o}`);
+      b.disabled = !myTurn;
+      b.onclick = () => send(i);
+      return b;
+    }));
+    $('sqAns').textContent = g.answer ? `Зөв хариулт: ${g.answer}` : '';
+  }
+  deadline = Date.now() + (g.state === 'open' ? g.deadline_in : g.answer_in) * 1000;
+  tick();
+}
+
+function tick() {
+  if (!me || !S) return;
+  const g = S.game, excluded = g.excluded.includes(me.name);
+  const run = !S.over && (g.state === 'open' || g.state === 'answering');
+  const rem = run ? Math.max(0, (deadline - Date.now()) / 1000) : 0;
+  $('sTimer').hidden = !run;
+  $('sTimerNum').textContent = Math.ceil(rem);
+  $('sTimer').style.setProperty('--p', Math.min(100, rem / (g.state === 'open' ? g.time_limit : g.answer_limit) * 100));
+  let msg, can = false;
+  if (S.over) {
+    const names = S.winners.map(n => S.players.find(p => p.animal.name === n)).map(p => `${p.animal.emoji} ${p.name}`);
+    msg = names.length ? `Ялагч: ${names.join(', ')}` : 'Тоглоом дууслаа!';
+    if (S.winners.includes(me.name) && !render.won) { render.won = true; boom(); }
+  } else if (g.holder === me.name) {
+    msg = g.via_wheel ? `Хүрдээр чи сонгогдлоо! ${Math.ceil(rem)} сек дотор хариултаа сонго.` : `Чи хариулах эрхтэй! ${Math.ceil(rem)} сек дотор хариултаа сонго.`;
+  } else if (g.holder) {
+    msg = 'Өөр амьтан хариулж байна…';
+  } else if (g.state === 'shown') {
+    msg = 'Асуултаа уншаарай — багш эхлүүлэхийг хүлээж байна…';
+  } else if (g.state === 'open' && excluded) {
+    msg = 'Энэ асуултад дахин оролцох боломжгүй.';
+  } else if (g.state === 'open') {
+    can = rem > 0;
+    msg = can ? `Хариултаа мэдэж байвал гараа өргө! (${Math.ceil(rem)} сек)` : 'Хугацаа дууслаа — хүрд эргэх гэж байна…';
+  } else {
+    msg = 'Багш асуулт тавихыг хүлээж байна…';
+  }
+  $('status').textContent = msg;
+  $('handBtn').disabled = !can;
+  $('handBtn').classList.toggle('chosen', g.holder === me.name);
+}
+setInterval(tick, 200);
+</script>
+{% endblock %}

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Асуулт хариулт{% endblock %}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=12) }}">
+</head>
+<body>
+  {% block body %}{% endblock %}
+  <div class="toast" id="toast" role="status"></div>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script>
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+    function boom() { confetti({ particleCount: 180, spread: 100, origin: { y: 0.6 } }); }
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    }
+    // сонгосон хувилбар: зөв бол ногоон, буруу бол улаан
+    const pickClass = (g, i) => g.picks.some(p => p.given === i && p.correct) ? ' right'
+      : g.picks.some(p => p.given === i) ? ' wrong' : '';
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
