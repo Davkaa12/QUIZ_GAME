@@ -65,7 +65,7 @@ socket.on('joined', d => {
 socket.on('state', s => { S = s; render(); });
 socket.on('result', r => {
   if (!me || r.animal !== me.name) return;
-  toast(r.correct ? `Зөв! +${r.delta}★` : 'Буруу байна. −1★');
+  toast(r.correct ? `Зөв! +${r.delta}★` : 'Буруу байна.');
   if (r.correct) boom();
 });
 

@@ -342,7 +342,7 @@ class Game:
             return self.holder, eligible
 
     def judge(self, given=None, verdict=None, who=None, turn=None):
-        """Зөв: гар өргөсөн +1, хүрдээр +2. Буруу: -1, тухайн асуултаас хасагдана."""
+        """Зөв: гар өргөсөн +1, хүрдээр +2. Буруу: 0 (оноо хасахгүй), тухайн асуултаас хасагдана."""
         with self.__lock:
             if self.state != "answering" or (who and who != self.holder) or (turn is not None and turn != self.turn):
                 return None
@@ -355,7 +355,7 @@ class Game:
                 self.current.mark_answered()
                 self.state = "done"
             else:
-                delta = -1
+                delta = 0
                 self.excluded.add(holder)
                 self._open()  # бусад нь дахин time_limit сек гар өргөх боломжтой
             self.holder = None

@@ -32,7 +32,7 @@ g = Game([ChoiceQuestion("?", ["a", "b"], 0), ChoiceQuestion("?2", ["a", "b"], 1
 assert g.next_question() and g.state == "shown" and not g.raise_hand("Арслан")  # эхлүүлэхээс өмнө
 assert g.start()
 assert g.raise_hand("Арслан") and not g.raise_hand("Бар")
-assert g.judge(given=1) == ("Арслан", False, -1)           # буруу -> -1, хасагдана
+assert g.judge(given=1) == ("Арслан", False, 0)           # буруу -> -1, хасагдана
 assert not g.raise_hand("Арслан") and g.state == "open"
 assert g.spin(["Арслан"]) is None                           # хасагдсан нь хүрдэнд орохгүй
 assert g.spin(["Арслан", "Бар"]) == ("Бар", ["Бар"])
@@ -47,7 +47,7 @@ assert round(g2.deadline - g2.started) == 45
 assert g2.set_time_limit(20, answer=True) and g2.answer_limit == 20 and g2.time_limit == 45
 assert g2.raise_hand("Арслан") and 19 < g2.answer_deadline - g2.started - g2.holder_time <= 20.1
 assert g2.judge(verdict=False, turn=g2.turn - 1) is None and g2.state == "answering"
-assert g2.judge(verdict=False, turn=g2.turn) == ("Арслан", False, -1) and g2.state == "open"
+assert g2.judge(verdict=False, turn=g2.turn) == ("Арслан", False, 0) and g2.state == "open"
 
 # Socket урсгал: багш, 2 сурагч, тасрах/буцаж холбогдох, нэр нууц
 code, key = (lambda r: (r["code"], r["key"]))(app.test_client().post("/api/rooms").get_json())

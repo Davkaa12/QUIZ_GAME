@@ -371,7 +371,7 @@ socket.on('error_msg', m => { toast(m); socket._saved = false; });
 socket.on('state', s => { S = s; render(); });
 socket.on('spin', d => spinWheel(d.eligible, d.winner));
 socket.on('result', r => {
-  toast(`${r.emoji} ${r.animal}: ${r.correct ? 'Зөв!' : 'Буруу'} ${r.delta > 0 ? '+' : ''}${r.delta}★`);
+  toast(`${r.emoji} ${r.animal}: ${r.correct ? 'Зөв!' : 'Буруу'} ${r.delta ? '+' + r.delta + '★' : ''}`);
   if (r.correct) boom();
 });
 
