@@ -220,73 +220,43 @@ class ScoreBoard:
 
 # ───────────────────────── Тоглоом ─────────────────────────
 class Game:
-    """Төлөв: idle -> shown (асуулт харагдана) -> open (гар өргөх/хүрд) -> answering -> done | open ... -> over"""
-    TIME_LIMIT = 15     # гар өргөх хугацаа
-    ANSWER_LIMIT = 15   # эрх авсан сурагчийн хариулах хугацаа
+    """Төлөв: idle -> open (хүрд хүлээнэ) -> answering -> done (зөв / 2 удаа буруу) | open (2 дахь хүрд) ... -> over"""
+    ANSWER_LIMIT = 15   # хүрдээр сонгогдсон сурагчийн хариулах хугацаа
     TIME_RANGE = (3, 600)  # багш гараар оруулах боломжтой хязгаар (сек)
+    MAX_SPINS = 2       # нэг асуултад хүрд эргүүлэх дээд тоо
 
     def __init__(self, questions=()):
         self.__questions = list(questions)
-        self.time_limit = self.TIME_LIMIT  # бүх асуултад нэг ижил
         self.answer_limit = self.ANSWER_LIMIT
         self.answer_deadline = 0.0
         self.turn = 0             # эрх олгох бүрт нэмэгдэнэ: хуучин таймер шинэ эрхийг шийдэхгүй
         self.__lock = threading.Lock()
         self.index = -1
         self.state = "idle"
-        self.deadline = 0.0
-        self.started = 0.0
         self.holder = None        # хариулах эрхтэй амьтны нэр
-        self.holder_time = None   # гар өргөсөн хурд (сек)
-        self.via_wheel = False
+        self.spins = 0            # энэ асуултад хүрд эргүүлсэн тоо
         self.excluded = set()     # энэ асуултад буруу хариулсан амьтад
         self.picks = []           # энэ асуултад сонгосон хувилбарууд: [{"given", "correct"}]
-        self.auto = False         # нэг удаа «Эхлүүлэх» дарсны дараа дараагийн асуултууд шууд эхэлнэ
 
     @property
     def current(self):
         return self.__questions[self.index] if 0 <= self.index < len(self.__questions) else None
-
-    def _open(self):
-        self.state = "open"
-        self.started = time.time()
-        self.deadline = self.started + self.time_limit
 
     def next_question(self):
         with self.__lock:
             if self.state in ("answering", "over") or self.index + 1 >= len(self.__questions):
                 return False
             self.index += 1
-            self.holder, self.holder_time, self.via_wheel = None, None, False
+            self.state, self.holder, self.spins = "open", None, 0
             self.excluded, self.picks = set(), []
-            if self.auto:
-                self._open()
-            else:
-                self.state = "shown"  # багш «Эхлүүлэх» дартал хүлээнэ
             return True
 
-    def start(self):
-        with self.__lock:
-            if self.state != "shown":
-                return False
-            self.auto = True
-            self._open()
-            return True
-
-    def set_time_limit(self, seconds, answer=False):
+    def set_time_limit(self, seconds):
         lo, hi = self.TIME_RANGE
         if type(seconds) is not int or not lo <= seconds <= hi:
             return False
-        if answer:
-            self.answer_limit = seconds
-        else:
-            self.time_limit = seconds
+        self.answer_limit = seconds
         return True
-
-    def _give_turn(self, animal, via_wheel):
-        self.state, self.holder, self.via_wheel = "answering", animal, via_wheel
-        self.turn += 1
-        self.answer_deadline = time.time() + self.answer_limit
 
     def add_question(self, q):
         with self.__lock:
@@ -322,27 +292,20 @@ class Game:
         return [{**q.to_dict(), "answer": q.reveal_answer(), "asked": i <= self.index}
                 for i, q in enumerate(self.__questions)]
 
-    def raise_hand(self, animal, now=None):
-        """Хамгийн түрүүнд ирсэн хүсэлтийг (timestamp) түгжинэ. Lock нь уралдааныг шийднэ."""
-        now = now or time.time()
-        with self.__lock:
-            if self.state != "open" or animal in self.excluded or now > self.deadline:
-                return False
-            self._give_turn(animal, False)
-            self.holder_time = round(now - self.started, 2)
-            return True
-
     def spin(self, candidates):
+        """Багш хүрд эргүүлж хариулагчийг сонгоно. Нэг асуултад MAX_SPINS удаа."""
         with self.__lock:
             eligible = [a for a in candidates if a not in self.excluded]
-            if self.state != "open" or not eligible:
+            if self.state != "open" or self.spins >= self.MAX_SPINS or not eligible:
                 return None
-            self._give_turn(random.choice(eligible), True)
-            self.holder_time = None
+            self.spins += 1
+            self.state, self.holder = "answering", random.choice(eligible)
+            self.turn += 1
+            self.answer_deadline = time.time() + self.answer_limit
             return self.holder, eligible
 
     def judge(self, given=None, verdict=None, who=None, turn=None):
-        """Зөв: гар өргөсөн +1, хүрдээр +2. Буруу: 0 (оноо хасахгүй), тухайн асуултаас хасагдана."""
+        """Зөв: +1, асуулт дуусна. Буруу: 0, дахин хүрд; MAX_SPINS удаа буруу бол асуулт дуусна."""
         with self.__lock:
             if self.state != "answering" or (who and who != self.holder) or (turn is not None and turn != self.turn):
                 return None
@@ -350,14 +313,14 @@ class Game:
             holder = self.holder
             if isinstance(given, int):
                 self.picks.append({"given": given, "correct": bool(correct)})
-            if correct:
-                delta = 2 if self.via_wheel else 1
-                self.current.mark_answered()
+            delta = 1 if correct else 0
+            if not correct:
+                self.excluded.add(holder)
+            if correct or self.spins >= self.MAX_SPINS:
+                self.current.mark_answered()  # зөв хариултыг бүгдэд харуулна
                 self.state = "done"
             else:
-                delta = 0
-                self.excluded.add(holder)
-                self._open()  # бусад нь дахин time_limit сек гар өргөх боломжтой
+                self.state = "open"  # багш дахин нэг удаа хүрд эргүүлнэ
             self.holder = None
             return holder, correct, delta
 
@@ -369,14 +332,12 @@ class Game:
         return {"state": self.state,
                 "index": self.index,
                 "total": len(self.__questions),
-                "time_limit": self.time_limit,
                 "answer_limit": self.answer_limit,
                 "answer_in": max(0.0, self.answer_deadline - time.time()) if self.state == "answering" else 0,
                 "question": q.to_dict() if q else None,
-                "deadline_in": max(0.0, self.deadline - time.time()) if self.state == "open" else 0,
                 "holder": self.holder,
-                "holder_time": self.holder_time,
-                "via_wheel": self.via_wheel,
+                "spins": self.spins,
+                "max_spins": self.MAX_SPINS,
                 "excluded": sorted(self.excluded),
                 "picks": self.picks,
                 "answer": q.reveal_answer() if q and q.is_answered else None}
@@ -400,9 +361,6 @@ class Room:
         player = self.roster.add(name)
         self.scores.register(player.animal.name)
         return player
-
-    def raise_hand(self, player):
-        return self.game.raise_hand(player.animal.name)
 
     def spin(self):
         picked = self.game.spin(self.roster.active_animals())

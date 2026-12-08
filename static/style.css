@@ -128,13 +128,6 @@ input:focus { outline: none; border-color: var(--honey); box-shadow: 0 0 0 4px r
 .me-emoji { font-size: 120px; line-height: 1.1; }
 .myname { color: var(--ink-soft); font-weight: 700; }
 .mystars { font-size: 2.2rem; font-weight: 800; color: var(--honey-dk); }
-.hand { width: 200px; height: 200px; border-radius: 50%; border: 0; margin: 14px 0; cursor: pointer; font: inherit;
-  font-size: 64px; font-weight: 700; color: #fff; background: var(--coral);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.hand span { font-size: 1.2rem; }
-.hand:active:not(:disabled) { transform: scale(.97); }
-.hand:disabled { filter: grayscale(.8); opacity: .5; cursor: not-allowed; }
-.hand.chosen { filter: none; opacity: 1; background: var(--sage); }
 .status { font-size: 1.15rem; font-weight: 700; min-height: 2.6em; }
 .err { color: var(--coral); font-weight: 700; min-height: 1.2em; }
 .offbar { position: fixed; top: 0; left: 0; right: 0; z-index: 90; background: var(--coral); color: #fff; text-align: center; padding: 8px; font-weight: 700; }

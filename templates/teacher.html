@@ -3,7 +3,7 @@
 {% block body %}
 <div class="teacher">
   <ol class="panel steps" id="steps">
-    <li>Бэлтгэх</li><li>Эхлэх</li><li>Гар өргөх</li><li>Сонгох</li><li>Хариулах</li><li>Дүн</li><li>Дуусгах</li>
+    <li>Бэлтгэх</li><li>Асуулт</li><li>Хүрд</li><li>Хариулах</li><li>Дүн</li><li>Дуусгах</li>
   </ol>
 
   <section class="panel prep" id="prep">
@@ -17,8 +17,7 @@
     <div class="timebox">
       <h3>Хугацаа тохируулга</h3>
       <div class="row wrap gap">
-      <div><div class="lbl">Гар өргөх</div><div class="row"><select id="timeSel"><option value="15">15 сек</option><option value="30">30 сек</option><option value="45">45 сек</option><option value="60">1 мин</option><option value="">Гараар…</option></select><input id="timeIn" class="secin" type="number" min="3" max="600" placeholder="сек" hidden></div></div>
-      <div><div class="lbl">Хариулах</div><div class="row"><select id="ansSel"><option value="15">15 сек</option><option value="30">30 сек</option><option value="45">45 сек</option><option value="60">1 мин</option><option value="">Гараар…</option></select><input id="ansIn" class="secin" type="number" min="3" max="600" placeholder="сек" hidden></div></div>
+      <div><div class="lbl">Хариулах хугацаа</div><div class="row"><select id="ansSel"><option value="15">15 сек</option><option value="30">30 сек</option><option value="45">45 сек</option><option value="60">1 мин</option><option value="">Гараар…</option></select><input id="ansIn" class="secin" type="number" min="3" max="600" placeholder="сек" hidden></div></div>
       </div>
     </div>
     <h3>Нэгдсэн сурагчид (<span id="pCount">0</span>)</h3>
@@ -36,7 +35,6 @@
     <div id="holder" class="holder"></div>
     <div class="controls">
       <button class="btn primary" id="nextBtn">Дараагийн асуулт</button>
-      <button class="btn green" id="startBtn">Эхлүүлэх</button>
       <button class="btn purple" id="spinBtn">Хүрд эргүүлэх</button>
       <button class="btn ghost" id="openQ2">Асуултууд</button>
       <button class="btn ghost" id="endBtn">Дуусгах</button>
@@ -165,14 +163,13 @@ if (!KEY) $('hint').textContent = 'Энэ хөтөч дээр багшийн т�
 
 // ── Товчнууд ──
 $('nextBtn').onclick = () => act('next_question');
-$('startBtn').onclick = () => act('start_question');
 $('spinBtn').onclick = () => act('spin');
 $('endBtn').onclick = () => act('end_game');
 // ── Асуулт зохиох ──
 // ── Хугацааны сонголт (товчлуур) ──
 // Хугацаа: жагсаалтаас эсвэл «Гараар…» сонгоод секундээ бичнэ
-function timePicker(sel, inp, key, answer) {
-  const send = v => { if (!(v >= 3 && v <= 600)) return toast('Хугацаа 3–600 секундын хооронд'); localStorage.setItem(key, v); act('set_time_limit', { seconds: v, answer }); };
+function timePicker(sel, inp, key) {
+  const send = v => { if (!(v >= 3 && v <= 600)) return toast('Хугацаа 3–600 секундын хооронд'); localStorage.setItem(key, v); act('set_time_limit', { seconds: v }); };
   $(sel).onchange = () => { $(inp).hidden = $(sel).value !== ''; if ($(sel).value) send(+$(sel).value); else $(inp).focus(); };
   $(inp).onchange = () => send(Math.round(+$(inp).value));
 }
@@ -181,8 +178,7 @@ function showTime(sel, inp, v) {
   const preset = [...$(sel).options].some(o => o.value === String(v));
   $(sel).value = preset ? String(v) : ''; $(inp).hidden = preset; if (!preset) $(inp).value = v;
 }
-timePicker('timeSel', 'timeIn', 'quiz_time_limit', false);
-timePicker('ansSel', 'ansIn', 'quiz_answer_limit', true);
+timePicker('ansSel', 'ansIn', 'quiz_answer_limit');
 
 $('goBtn').onclick = () => act('next_question');
 $('openQ').onclick = $('openQ2').onclick = () => $('qOv').classList.add('show');
@@ -362,10 +358,8 @@ $('closeFinal').onclick = () => $('finalOv').classList.remove('show');
 // ── Socket ──
 socket.on('connect', () => {
   act('teacher_join');
-  const saved = +localStorage.getItem('quiz_time_limit');  // өмнө сонгосон хугацааг санана
-  if (saved) act('set_time_limit', { seconds: saved });
-  const savedA = +localStorage.getItem('quiz_answer_limit');
-  if (savedA) act('set_time_limit', { seconds: savedA, answer: true });
+  const savedA = +localStorage.getItem('quiz_answer_limit');  // өмнө сонгосон хугацааг санана
+  if (savedA) act('set_time_limit', { seconds: savedA });
 });
 socket.on('error_msg', m => { toast(m); socket._saved = false; });
 socket.on('state', s => { S = s; render(); });
@@ -379,7 +373,8 @@ const byName = name => S.players.find(p => p.animal.name === name);
 
 function render() {
   const g = S.game, q = g.question;
-  showTime('timeSel', 'timeIn', g.time_limit); showTime('ansSel', 'ansIn', g.answer_limit);
+  showTime('ansSel', 'ansIn', g.answer_limit);
+  if (g.index !== render.idx) { if (render.idx !== undefined) act('teacher_join'); render.idx = g.index; } // автоматаар шилжихэд асуултын жагсаалтыг шинэчилнэ
   // Бэлтгэл (тоглоом эхлэхээс өмнө)
   const prep = g.index < 0 && !S.over, nq = Q.length, np = S.players.length;
   $('prep').hidden = !prep; $('qpanel').hidden = $('stage').hidden = prep;
@@ -387,7 +382,7 @@ function render() {
   $('qPeek').hidden = !nq;
   $('peekList').replaceChildren(...Q.map(q => { const li = el('li', '', q.text); li.append(el('small', '', ` — ✔ ${q.answer}`)); return li; }));
   $('ckP').classList.toggle('ok', np > 0); $('ckPt').textContent = np ? `${np} сурагч нэгдсэн` : 'Сурагч хүлээж байна';
-  $('ckTt').textContent = `Гар өргөх ${g.time_limit}с · Хариулах ${g.answer_limit}с`;
+  $('ckTt').textContent = `Хариулах ${g.answer_limit} сек · асуулт бүрт 2 хүрд`;
   $('pCount').textContent = np;
   $('joined').replaceChildren(...(np ? S.players.map(p => el('span', 'jp' + (p.connected ? '' : ' off'), `${p.animal.emoji} ${p.animal.name}`)) : [el('p', 'hint', 'QR кодыг уншуулж нэгдэхийг хүлээж байна…')]));
   $('goBtn').disabled = !nq || !np;
@@ -413,15 +408,15 @@ function render() {
   // Хариулагч
   const h = g.holder && byName(g.holder);
   $('holder').textContent = h
-    ? `${h.animal.emoji} ${h.animal.name} хариулж байна — ${g.via_wheel ? 'хүрдээр сонгогдсон (зөв бол +2★)' : `гар өргөсөн ${g.holder_time} сек (зөв бол +1★)`}`
+    ? `${h.animal.emoji} ${h.animal.name} хариулж байна — хүрд ${g.spins}/${g.max_spins} (зөв бол +1★)`
     : g.answer ? `Зөв хариулт: ${g.answer}` : '';
 
   $('nextBtn').textContent = g.index < 0 ? 'Асуулт тавих' : 'Дараагийн асуулт';
   $('nextBtn').disabled = g.state === 'answering' || S.over || g.index + 1 >= g.total;
-  $('startBtn').disabled = g.state !== 'shown';
-  $('spinBtn').disabled = g.state !== 'open';
+  $('spinBtn').disabled = g.state !== 'open' || g.spins >= g.max_spins;
+  $('spinBtn').textContent = g.spins ? 'Дахин хүрд эргүүлэх' : 'Хүрд эргүүлэх';
   $('endBtn').disabled = S.over;
-  deadline = Date.now() + (g.state === 'open' ? g.deadline_in : g.answer_in) * 1000;
+  deadline = Date.now() + g.answer_in * 1000;
   tickTimer();
 
   if (S.over && !finalShown) showFinal();
@@ -430,16 +425,17 @@ function render() {
 // ── Хугацааны тоолуур ──
 function tickTimer() {
   if (!S) return;
-  const g = S.game, open = g.state === 'open', run = open || g.state === 'answering';
+  const g = S.game, run = g.state === 'answering';
   const rem = run ? Math.max(0, (deadline - Date.now()) / 1000) : 0;
-  $('timer').style.setProperty('--p', run ? Math.min(100, rem / (open ? g.time_limit : g.answer_limit) * 100) : 0);
+  $('timer').style.setProperty('--p', run ? Math.min(100, rem / g.answer_limit * 100) : 0);
   $('timerNum').textContent = run ? Math.ceil(rem) : '–';
-  // Алхам: Бэлтгэх · Эхлэх · Гар өргөх · Сонгох (хүрд) · Хариулах · Дүн · Дуусгах
-  const step = S.over ? 6 : g.index < 0 ? 0 : { shown: 1, open: rem > 0 ? 2 : 3, answering: 4, done: 5 }[g.state] ?? 0;
+  // Алхам: Бэлтгэх · Асуулт · Хүрд · Хариулах · Дүн · Дуусгах
+  const step = S.over ? 5 : g.index < 0 ? 0 : { open: g.spins ? 2 : 1, answering: 3, done: 4 }[g.state] ?? 0;
   [...$('steps').children].forEach((li, i) => { li.className = i === step ? 'on' : i < step ? 'past' : ''; });
-  if (KEY) $('hint').textContent = g.state === 'shown' ? 'Асуултаа уншаад «Эхлүүлэх» дарна уу.' : !run ? '' : !open ? 'Сурагч утсан дээрээ хариултаа сонгож байна…' : rem > 0
-    ? 'Сурагчид «Гар өргөх» товчийг дарна уу!'
-    : 'Хугацаа дууслаа! «Хүрд эргүүлэх» товчоор санамсаргүй сонгоно уу.';
+  if (KEY) $('hint').textContent = S.over ? ''
+    : run ? 'Сурагч утсан дээрээ хариултаа сонгож байна…'
+    : g.state === 'open' ? (g.spins ? 'Буруу хариуллаа. Дахин нэг удаа хүрд эргүүлж өөр сурагчаас асууна уу.' : '«Хүрд эргүүлэх» дарж хариулах сурагчийг сонгоно уу.')
+    : g.state === 'done' ? (g.index + 1 < g.total ? 'Дараагийн асуулт руу автоматаар шилжиж байна…' : 'Асуултууд дууслаа — «Дуусгах» дарна уу.') : '';
 }
 setInterval(tickTimer, 200);
 

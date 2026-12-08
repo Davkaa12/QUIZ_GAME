@@ -11,6 +11,7 @@ socketio = SocketIO(app, async_mode="threading")
 
 # ponytail: ангиуд санах ойд — сервер дахин асахад устна, тиймээс заавал 1 worker. Олон сервер хэрэгтэй бол Redis.
 rooms: dict[str, Room] = {}
+NEXT_DELAY = 4  # дүн харуулах хугацаа (сек)
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # андуурагдах O/0, I/1 хассан
 
 
@@ -106,7 +107,7 @@ def set_time_limit(data):
     room = _teacher_room(data)
     if not room:
         return
-    if not room.game.set_time_limit(data.get("seconds"), bool(data.get("answer"))):
+    if not room.game.set_time_limit(data.get("seconds")):
         return emit("error_msg", "Хугацаа 3–600 секундын хооронд байна.")
     broadcast(room)
 
@@ -125,13 +126,6 @@ def update_question(data):
         return emit("error_msg", "Тавьсан асуултыг засах боломжгүй.")
     emit("questions", room.game.question_list())
     broadcast(room)
-
-
-@socketio.on("start_question")
-def start_question(data):
-    room = _teacher_room(data)
-    if room and room.game.start():
-        broadcast(room)
 
 
 @socketio.on("remove_question")
@@ -172,15 +166,6 @@ def student_join(data):
     join_room(room.code)
     emit("joined", {"token": player.token, "name": player.name, "animal": player.animal.to_dict()})
     broadcast(room)
-
-
-@socketio.on("raise_hand")
-def raise_hand(data):
-    room = _room(data)
-    player = room and room.roster.by_token((data or {}).get("token"))
-    if player and room.raise_hand(player):
-        _arm_timeout(room)
-        broadcast(room)
 
 
 @socketio.on("next_question")
@@ -227,9 +212,22 @@ def _judge(room, **kw):
     if result:
         socketio.emit("result", result, to=room.code)
         broadcast(room)
+        if room.game.state == "done":
+            _advance(room)
 
 
-@socketio.on("answer")  # гар өргөсөн/хүрдээр сонгогдсон сурагч өөрөө хариулна, сервер шалгана
+def _advance(room):
+    """Зөв эсвэл 2 удаа буруу бол дүнг NEXT_DELAY сек харуулаад дараагийн асуулт руу шилжинэ."""
+    index = room.game.index
+
+    def run():
+        socketio.sleep(NEXT_DELAY)
+        if room.game.index == index and room.game.next_question():  # багш өөрөө шилжүүлээгүй бол
+            broadcast(room)
+    socketio.start_background_task(run)
+
+
+@socketio.on("answer")  # хүрдээр сонгогдсон сурагч өөрөө хариулна, сервер шалгана
 def answer(data):
     room = _room(data)
     player = room and room.roster.by_token((data or {}).get("token"))

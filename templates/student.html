@@ -23,7 +23,6 @@
       <div class="options" id="sqOpts"></div>
       <p class="sanswer" id="sqAns"></p>
     </div>
-    <button class="hand" id="handBtn" disabled>✋<span>Гар өргөх</span></button>
     <p class="status" id="status"></p>
   </div>
 </main>
@@ -71,11 +70,6 @@ socket.on('result', r => {
 
 const send = given => socket.emit('answer', { code: CODE, token, given });
 
-$('handBtn').onclick = () => {
-  socket.emit('raise_hand', { code: CODE, token });
-  navigator.vibrate?.(60);
-};
-
 function render() {
   if (!me || !S) return;
   const mine = S.players.find(p => p.animal.name === me.name);
@@ -93,40 +87,37 @@ function render() {
     }));
     $('sqAns').textContent = g.answer ? `Зөв хариулт: ${g.answer}` : '';
   }
-  deadline = Date.now() + (g.state === 'open' ? g.deadline_in : g.answer_in) * 1000;
+  deadline = Date.now() + g.answer_in * 1000;
   tick();
 }
 
 function tick() {
   if (!me || !S) return;
   const g = S.game, excluded = g.excluded.includes(me.name);
-  const run = !S.over && (g.state === 'open' || g.state === 'answering');
+  const run = !S.over && g.state === 'answering';
   const rem = run ? Math.max(0, (deadline - Date.now()) / 1000) : 0;
   $('sTimer').hidden = !run;
   $('sTimerNum').textContent = Math.ceil(rem);
-  $('sTimer').style.setProperty('--p', Math.min(100, rem / (g.state === 'open' ? g.time_limit : g.answer_limit) * 100));
-  let msg, can = false;
+  $('sTimer').style.setProperty('--p', Math.min(100, rem / g.answer_limit * 100));
+  let msg;
   if (S.over) {
     const names = S.winners.map(n => S.players.find(p => p.animal.name === n)).map(p => `${p.animal.emoji} ${p.name}`);
     msg = names.length ? `Ялагч: ${names.join(', ')}` : 'Тоглоом дууслаа!';
     if (S.winners.includes(me.name) && !render.won) { render.won = true; boom(); }
   } else if (g.holder === me.name) {
-    msg = g.via_wheel ? `Хүрдээр чи сонгогдлоо! ${Math.ceil(rem)} сек дотор хариултаа сонго.` : `Чи хариулах эрхтэй! ${Math.ceil(rem)} сек дотор хариултаа сонго.`;
+    msg = `Хүрдээр чи сонгогдлоо! ${Math.ceil(rem)} сек дотор хариултаа сонго.`;
   } else if (g.holder) {
     msg = 'Өөр амьтан хариулж байна…';
-  } else if (g.state === 'shown') {
-    msg = 'Асуултаа уншаарай — багш эхлүүлэхийг хүлээж байна…';
+  } else if (g.state === 'done') {
+    msg = g.index + 1 < g.total ? 'Дараагийн асуулт руу шилжиж байна…' : 'Асуултууд дууслаа.';
   } else if (g.state === 'open' && excluded) {
     msg = 'Энэ асуултад дахин оролцох боломжгүй.';
   } else if (g.state === 'open') {
-    can = rem > 0;
-    msg = can ? `Хариултаа мэдэж байвал гараа өргө! (${Math.ceil(rem)} сек)` : 'Хугацаа дууслаа — хүрд эргэх гэж байна…';
+    msg = 'Асуултаа уншаарай — багш хүрд эргүүлж хариулагчийг сонгоно…';
   } else {
     msg = 'Багш асуулт тавихыг хүлээж байна…';
   }
   $('status').textContent = msg;
-  $('handBtn').disabled = !can;
-  $('handBtn').classList.toggle('chosen', g.holder === me.name);
 }
 setInterval(tick, 200);
 </script>

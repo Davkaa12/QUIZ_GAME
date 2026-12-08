@@ -1,4 +1,7 @@
 """Ажиллуулах: python tests.py"""
+import time
+
+import app as app_module
 from app import app, rooms, socketio
 from models import (Bird, ChoiceQuestion, Game, LandAnimal, ScoreBoard, TextQuestion,
                     WaterAnimal, create_animals, make_question)
@@ -27,25 +30,22 @@ for bad in [{"text": ""}, {"text": "?", "type": "choice", "options": ["a"], "ans
 q = make_question({"text": "Нийслэл?", "options": ["Дархан", "УБ"], "answer": 1, "category": " Газарзүй "})
 assert q.check_answer(1) and q.category == "Газарзүй" and make_question({"text": "?", "options": ["a", "b"], "answer": 0}).category == "Ерөнхий"
 
-# Тоглоомын дүрэм: түрүүлж гар өргөсөн нь түгжинэ, оноо, хасалт, хүрд
-g = Game([ChoiceQuestion("?", ["a", "b"], 0), ChoiceQuestion("?2", ["a", "b"], 1)])
-assert g.next_question() and g.state == "shown" and not g.raise_hand("Арслан")  # эхлүүлэхээс өмнө
-assert g.start()
-assert g.raise_hand("Арслан") and not g.raise_hand("Бар")
-assert g.judge(given=1) == ("Арслан", False, 0)           # буруу -> -1, хасагдана
-assert not g.raise_hand("Арслан") and g.state == "open"
-assert g.spin(["Арслан"]) is None                           # хасагдсан нь хүрдэнд орохгүй
+# Тоглоомын дүрэм: хүрдээр сонгоно, нэг асуултад 2 удаа, зөв бол дуусна
+g = Game([ChoiceQuestion("?", ["a", "b"], 0), ChoiceQuestion("?2", ["a", "b"], 1), ChoiceQuestion("?3", ["a", "b"], 0)])
+assert g.spin(["Арслан"]) is None and g.next_question() and g.state == "open"   # асуулт тавиагүй бол хүрд эргэхгүй
+assert g.spin(["Арслан"]) == ("Арслан", ["Арслан"]) and g.state == "answering"
+assert g.judge(given=1) == ("Арслан", False, 0) and g.state == "open"            # буруу -> 0, дахин нэг хүрд
+assert g.spin(["Арслан"]) is None                                               # хасагдсан нь хүрдэнд орохгүй
 assert g.spin(["Арслан", "Бар"]) == ("Бар", ["Бар"])
-assert g.judge(given=0) == ("Бар", True, 2)                 # хүрдээр зөв -> +2
+assert g.judge(given=0) == ("Бар", True, 1) and g.state == "done"                # зөв -> +1, асуулт дуусна
 assert g.picks == [{"given": 1, "correct": False}, {"given": 0, "correct": True}]  # ногоон/улаан
-assert not g.raise_hand("Заан", now=g.deadline + 1)         # хугацаа дууссан
-assert g.next_question() and g.state == "open"               # нэг удаа эхлүүлсэн бол дараагийнх шууд эхэлнэ
-assert not g.set_time_limit(2) and not g.set_time_limit(601) and not g.set_time_limit("7") and g.set_time_limit(7) and g.set_time_limit(30) and g.time_limit == 30
-g2 = Game([ChoiceQuestion("?", ["a", "b"], 0)]); g2.set_time_limit(45); g2.next_question(); g2.start()
-assert round(g2.deadline - g2.started) == 45
+assert g.next_question() and g.spin(["Арслан", "Бар"]) and g.judge(given=0)[1] is False
+assert g.spin(["Арслан", "Бар"]) and g.judge(given=0)[1] is False and g.state == "done"  # 2 удаа буруу -> дуусна
+assert g.public()["answer"] == "b" and g.spin(["Заан"]) is None                  # 3 дахь хүрд байхгүй, хариулт ил
+assert not g.set_time_limit(2) and not g.set_time_limit(601) and not g.set_time_limit("7") and g.set_time_limit(7) and g.answer_limit == 7
 # Хариулах хугацаа: хуучин таймер (өөр turn) шийдэхгүй, өөрийн turn нь буруу гэж тооцно
-assert g2.set_time_limit(20, answer=True) and g2.answer_limit == 20 and g2.time_limit == 45
-assert g2.raise_hand("Арслан") and 19 < g2.answer_deadline - g2.started - g2.holder_time <= 20.1
+g2 = Game([ChoiceQuestion("?", ["a", "b"], 0)]); g2.next_question()
+assert g2.set_time_limit(20) and g2.spin(["Арслан"]) and 19 < g2.answer_deadline - time.time() <= 20
 assert g2.judge(verdict=False, turn=g2.turn - 1) is None and g2.state == "answering"
 assert g2.judge(verdict=False, turn=g2.turn) == ("Арслан", False, 0) and g2.state == "open"
 
@@ -80,16 +80,17 @@ assert "4" not in str(rooms[code].state()).replace(code, "")                   #
 s1.emit("next_question", {"code": code, "key": "буруу"})    # сурагч багшийн эрхгүй
 assert rooms[code].game.state == "idle"
 teacher.emit("next_question", {"code": code, "key": key})
-assert rooms[code].game.state == "shown"
-teacher.emit("start_question", {"code": code, "key": key})
-s2.emit("raise_hand", {"code": code, "token": tok2})
-s1.emit("raise_hand", {"code": code, "token": tok1})
+assert rooms[code].game.state == "open"
+teacher.emit("spin", {"code": code, "key": key})
 holder = rooms[code].game.holder
-assert holder == rooms[code].roster.by_token(tok2).animal.name
-s1.emit("answer", {"code": code, "token": tok1, "given": 1})   # эрхгүй сурагч хариулж болохгүй
+me, me_tok, other, other_tok = (s1, tok1, s2, tok2) if rooms[code].roster.by_token(tok1).animal.name == holder else (s2, tok2, s1, tok1)
+other.emit("answer", {"code": code, "token": other_tok, "given": 1})   # эрхгүй сурагч хариулж болохгүй
 assert rooms[code].game.state == "answering"
-s2.emit("answer", {"code": code, "token": tok2, "given": 1})   # эрхтэй сурагч өөрөө сонгоно
+app_module.NEXT_DELAY = 0.1
+me.emit("answer", {"code": code, "token": me_tok, "given": 1})        # эрхтэй сурагч өөрөө сонгоно
 assert rooms[code].scores.get(holder) == 1 and rooms[code].game.state == "done"
+time.sleep(0.5)
+assert rooms[code].game.index == 1 and rooms[code].game.state == "open"   # зөв бол дараагийн асуулт руу автоматаар
 
 s1.disconnect()
 assert not rooms[code].roster.by_token(tok1).connected
